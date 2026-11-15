@@ -1,0 +1,10 @@
+# SFT on the science Q&A task, paper configuration.
+kind: train
+entry: train
+description: SFT on the science Q&A task, paper configuration.
+params: hparams/sft_science.yaml
+resources: { gpus: 1, time: "24:00:00", mem: 24G }
+evals:
+  - configs/eval/science.yaml
+  - configs/eval/prior_tasks.yaml
+name_keys: { model: params.model_name, lr: params.learning_rate }

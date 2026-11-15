@@ -1,9 +1,10 @@
-"""Train GRPO or SFT on tool use from a resolved params file.
+"""Train GRPO or SFT from a resolved params file.
 
 The orchestrator wrapper owns the W&B run (``WANDB_*`` env vars). This script
 does not set ``run_name``, project, entity, or id. Unknown params fail when
 the trainer config is constructed. The final model is saved; there is no
 checkpoint selection, matching the paper's sweep-then-evaluate protocol.
+``task`` selects the dataset adapter, ``tooluse`` or ``science``.
 """
 
 from __future__ import annotations
@@ -16,9 +17,22 @@ from datasets import Dataset, load_from_disk
 from transformers import AutoTokenizer
 
 from orch.yamlio import load_path
-from rls_razor.tooluse import format_for_grpo, format_for_sft, tooluse_reward
+from rls_razor import science, tooluse
 
-POPPED = ("method", "model_name", "dtype", "train_data")
+POPPED = ("method", "task", "model_name", "dtype", "train_data")
+
+_TASKS = {
+    "tooluse": (
+        tooluse.format_for_grpo,
+        tooluse.format_for_sft,
+        tooluse.tooluse_reward,
+    ),
+    "science": (
+        science.format_for_grpo,
+        science.format_for_sft,
+        science.science_reward,
+    ),
+}
 
 
 def _port_is_free(port: int) -> bool:
@@ -63,12 +77,15 @@ def _cap_logprob_chunks(trainer, chunk_size: int) -> None:
 
 
 def build_config(params: dict, run_dir: str):
-    """Return ``(method, model_name, train_data, training_args, logprob_chunk)``."""
+    """Return ``(method, task, model_name, train_data, training_args, logprob_chunk)``."""
     cfg = dict(params)
     missing = [key for key in (*POPPED, "seed") if key not in cfg]
     if missing:
         raise SystemExit(f"config is missing {', '.join(missing)}")
     method = cfg.pop("method")
+    task = cfg.pop("task")
+    if task not in _TASKS:
+        raise SystemExit(f"unknown task {task!r}")
     model_name = cfg.pop("model_name")
     dtype = cfg.pop("dtype")
     train_data = cfg.pop("train_data")
@@ -94,7 +111,7 @@ def build_config(params: dict, run_dir: str):
         training_args = SFTConfig(**cfg, **common)
     else:
         raise SystemExit(f"unknown method {method!r}")
-    return method, model_name, train_data, training_args, logprob_chunk
+    return method, task, model_name, train_data, training_args, logprob_chunk
 
 
 def main() -> None:
@@ -111,11 +128,12 @@ def main() -> None:
     if not run_dir or not model_dir:
         raise SystemExit("ORCH_RUN_DIR and ORCH_MODEL_DIR must be set")
 
-    method, model_name, train_data, training_args, logprob_chunk = build_config(loaded, run_dir)
+    method, task, model_name, train_data, training_args, logprob_chunk = build_config(loaded, run_dir)
     raw_dataset = load_from_disk(train_data)
     if not isinstance(raw_dataset, Dataset):
         raise SystemExit(f"{train_data} is not a datasets.Dataset")
-    format_row = format_for_grpo if method == "grpo" else format_for_sft
+    format_grpo, format_sft, reward_fn = _TASKS[task]
+    format_row = format_grpo if method == "grpo" else format_sft
     train_dataset = raw_dataset.map(format_row, remove_columns=raw_dataset.column_names)
     tokenizer = AutoTokenizer.from_pretrained(model_name, padding_side="left")
 
@@ -125,7 +143,7 @@ def main() -> None:
         _isolate_master_port()
         trainer = GRPOTrainer(
             model=model_name,
-            reward_funcs=tooluse_reward,
+            reward_funcs=reward_fn,
             args=training_args,
             train_dataset=train_dataset,
             processing_class=tokenizer,

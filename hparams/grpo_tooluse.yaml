@@ -17,6 +17,7 @@ runtime_keys:
   - logprob_chunk
 
 method: grpo
+task: tooluse
 model_name: Qwen/Qwen2.5-1.5B-Instruct
 dtype: bfloat16
 train_data: data/tooluse_data/train_data

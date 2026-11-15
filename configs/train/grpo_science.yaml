@@ -1,0 +1,10 @@
+# GRPO on the science Q&A task, paper configuration. One GPU with vLLM colocated.
+kind: train
+entry: train
+description: GRPO on the science Q&A task, paper configuration.
+params: hparams/grpo_science.yaml
+resources: { gpus: 1, time: "48:00:00", mem: 24G }
+evals:
+  - configs/eval/science.yaml
+  - configs/eval/prior_tasks.yaml
+name_keys: { model: params.model_name, lr: params.learning_rate }
