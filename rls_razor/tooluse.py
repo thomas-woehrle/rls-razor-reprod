@@ -11,6 +11,29 @@ import re
 from collections import Counter
 
 
+def prefix_thought(segment: str) -> str:
+    """Label the reasoning line that opens a golden-response segment.
+
+    The tool-use prompt requires ``Thought:`` before ``Action:``. The released
+    targets put the reasoning in that position and omit the label. Segments
+    that already open with the label are left unchanged.
+    """
+    lines = segment.split("\n")
+    first = lines[0].lstrip()
+    if first.startswith("Thought:"):
+        lines[0] = first
+    else:
+        lines[0] = f"Thought: {first}"
+    return "\n".join(lines)
+
+
+def with_thought_labels(row):
+    """Return ``row`` with ``Thought:`` prefixed on each golden-response segment."""
+    row = dict(row)
+    row["golden_response"] = [prefix_thought(segment) for segment in row["golden_response"]]
+    return row
+
+
 def format_for_sft(row):
     return {
         "prompt": [{"role": "user", "content": row["prompt"]}],

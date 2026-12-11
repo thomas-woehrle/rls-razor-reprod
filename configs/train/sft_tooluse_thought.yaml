@@ -1,0 +1,12 @@
+# SFT on the tool-use task, with Thought: labels in the training completions.
+# Same held evals as configs/train/sft_tooluse.yaml. data is in the run name
+# so a thought-label run does not share a display name with the original split.
+kind: train
+entry: train
+description: SFT on the tool-use task, completions labeled with Thought:.
+params: hparams/sft_tooluse_thought.yaml
+resources: { gpus: 1, time: "24:00:00", mem: 24G }
+evals:
+  - configs/eval/tooluse.yaml
+  - configs/eval/prior_tasks.yaml
+name_keys: { model: params.model_name, lr: params.learning_rate, data: params.train_data }

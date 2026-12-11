@@ -1,0 +1,34 @@
+# SFT on the ToolAlpaca golden responses, with a Thought: label on each
+# reasoning line. Same grid and defaults as hparams/sft_tooluse.yaml. The
+# only change is the training split: data/tooluse_data/train_data_thought,
+# built from train_data by prefixing Thought: on the opening line of every
+# golden_response segment. The eval split is unchanged.
+runtime_keys:
+  # Kernel, memory, and logging choices. They do not change the SFT update.
+  - use_liger_kernel
+  - gradient_checkpointing
+  - logging_steps
+
+method: sft
+task: tooluse
+model_name: Qwen/Qwen2.5-1.5B-Instruct
+dtype: bfloat16
+train_data: data/tooluse_data/train_data_thought
+seed: 42
+bf16: true
+learning_rate: 1.0e-5
+lr_scheduler_type: cosine
+warmup_steps: 50
+weight_decay: 0.0
+max_grad_norm: 1.0
+num_train_epochs: 2
+per_device_train_batch_size: 4
+gradient_accumulation_steps: 8
+# Longest prompt plus longest golden response is under 3k tokens.
+max_length: 3072
+completion_only_loss: true
+packing: false
+
+use_liger_kernel: true
+gradient_checkpointing: true
+logging_steps: 1
