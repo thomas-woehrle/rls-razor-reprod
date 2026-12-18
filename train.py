@@ -4,7 +4,8 @@ The orchestrator wrapper owns the W&B run (``WANDB_*`` env vars). This script
 does not set ``run_name``, project, entity, or id. Unknown params fail when
 the trainer config is constructed. The final model is saved; there is no
 checkpoint selection, matching the paper's sweep-then-evaluate protocol.
-``task`` selects the dataset adapter, ``tooluse`` or ``science``.
+``task`` selects the dataset adapter, ``tooluse`` or ``science``. ``eaft_k``
+on an SFT run replaces the cross-entropy with the entropy-gated loss.
 """
 
 from __future__ import annotations
@@ -77,7 +78,11 @@ def _cap_logprob_chunks(trainer, chunk_size: int) -> None:
 
 
 def build_config(params: dict, run_dir: str):
-    """Return ``(method, task, model_name, train_data, training_args, logprob_chunk)``."""
+    """Return method, task, model, data, the trainer args, and the popped knobs.
+
+    The knobs are ``logprob_chunk`` and ``eaft_k``. ``eaft_k`` is the top-k of
+    the entropy gate; ``None`` keeps standard SFT.
+    """
     cfg = dict(params)
     missing = [key for key in (*POPPED, "seed") if key not in cfg]
     if missing:
@@ -94,6 +99,15 @@ def build_config(params: dict, run_dir: str):
         isinstance(logprob_chunk, bool) or not isinstance(logprob_chunk, int) or logprob_chunk < 1
     ):
         raise SystemExit(f"logprob_chunk must be a positive integer or null, got {logprob_chunk!r}")
+    eaft_k = cfg.pop("eaft_k", None)
+    if eaft_k is not None and (isinstance(eaft_k, bool) or not isinstance(eaft_k, int) or eaft_k < 2):
+        raise SystemExit(f"eaft_k must be an integer >= 2 or null, got {eaft_k!r}")
+    if eaft_k is not None and method != "sft":
+        raise SystemExit("eaft_k is only valid when method is sft")
+    if eaft_k is not None and cfg.get("use_liger_kernel"):
+        raise SystemExit("eaft_k requires use_liger_kernel: false; Liger skips the logits EAFT needs")
+    if eaft_k is not None and cfg.get("loss_type", "nll") != "nll":
+        raise SystemExit("eaft_k requires loss_type nll; it replaces the SFT loss itself")
     common = {
         "output_dir": os.path.join(run_dir, "checkpoints"),
         "report_to": "wandb",
@@ -111,7 +125,7 @@ def build_config(params: dict, run_dir: str):
         training_args = SFTConfig(**cfg, **common)
     else:
         raise SystemExit(f"unknown method {method!r}")
-    return method, task, model_name, train_data, training_args, logprob_chunk
+    return method, task, model_name, train_data, training_args, logprob_chunk, eaft_k
 
 
 def main() -> None:
@@ -128,7 +142,9 @@ def main() -> None:
     if not run_dir or not model_dir:
         raise SystemExit("ORCH_RUN_DIR and ORCH_MODEL_DIR must be set")
 
-    method, task, model_name, train_data, training_args, logprob_chunk = build_config(loaded, run_dir)
+    method, task, model_name, train_data, training_args, logprob_chunk, eaft_k = build_config(
+        loaded, run_dir
+    )
     raw_dataset = load_from_disk(train_data)
     if not isinstance(raw_dataset, Dataset):
         raise SystemExit(f"{train_data} is not a datasets.Dataset")
@@ -151,13 +167,18 @@ def main() -> None:
         if logprob_chunk is not None:
             _cap_logprob_chunks(trainer, logprob_chunk)
     else:
+        from functools import partial
+
         from trl import SFTTrainer
+
+        from rls_razor.eaft_loss import eaft_loss
 
         trainer = SFTTrainer(
             model=model_name,
             args=training_args,
             train_dataset=train_dataset,
             processing_class=tokenizer,
+            compute_loss_func=None if eaft_k is None else partial(eaft_loss, k=eaft_k),
         )
     trainer.train()
     Path(model_dir).mkdir(parents=True, exist_ok=True)

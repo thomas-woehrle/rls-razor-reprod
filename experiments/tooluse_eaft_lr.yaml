@@ -1,0 +1,73 @@
+# EAFT on the tool-use task, Qwen2.5-1.5B-Instruct. The reference slice of
+# experiments/tooluse_sft_lr.yaml: cosine, 2 epochs, effective batch 32, crossed
+# with the five learning rates. Cosine and 2 epochs stay as in
+# hparams/sft_tooluse.yaml. The effective batch stays 32, but the microbatch is
+# 1 with accumulation 32, because EAFT materializes the logits and a per-device
+# batch of 4 is close to 24 GB.
+# eaft_k is the paper's top-20 gate. Liger is off because EAFT reads the
+# logits, which Liger skips during training.
+# Run locally: orch run experiments/tooluse_eaft_lr.yaml --cluster local
+version: 1
+description: EAFT tool-use learning-rate sweep, 1.5B.
+runs:
+  - {
+      config: configs/train/sft_tooluse.yaml,
+      set:
+        {
+          params.learning_rate: 1.0e-5,
+          params.eaft_k: 20,
+          params.per_device_train_batch_size: 1,
+          params.gradient_accumulation_steps: 32,
+          params.use_liger_kernel: false,
+        },
+      tags: ["method:eaft"],
+    }
+  - {
+      config: configs/train/sft_tooluse.yaml,
+      set:
+        {
+          params.learning_rate: 3.0e-5,
+          params.eaft_k: 20,
+          params.per_device_train_batch_size: 1,
+          params.gradient_accumulation_steps: 32,
+          params.use_liger_kernel: false,
+        },
+      tags: ["method:eaft"],
+    }
+  - {
+      config: configs/train/sft_tooluse.yaml,
+      set:
+        {
+          params.learning_rate: 5.0e-5,
+          params.eaft_k: 20,
+          params.per_device_train_batch_size: 1,
+          params.gradient_accumulation_steps: 32,
+          params.use_liger_kernel: false,
+        },
+      tags: ["method:eaft"],
+    }
+  - {
+      config: configs/train/sft_tooluse.yaml,
+      set:
+        {
+          params.learning_rate: 7.0e-5,
+          params.eaft_k: 20,
+          params.per_device_train_batch_size: 1,
+          params.gradient_accumulation_steps: 32,
+          params.use_liger_kernel: false,
+        },
+      tags: ["method:eaft"],
+    }
+  - {
+      config: configs/train/sft_tooluse.yaml,
+      set:
+        {
+          params.learning_rate: 9.0e-5,
+          params.eaft_k: 20,
+          params.per_device_train_batch_size: 1,
+          params.gradient_accumulation_steps: 32,
+          params.use_liger_kernel: false,
+        },
+      tags: ["method:eaft"],
+    }
+tags: ["exp:rlsrazor-tooluse-eaft"]

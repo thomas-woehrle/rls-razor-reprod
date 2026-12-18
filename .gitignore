@@ -18,6 +18,7 @@ output/*
 models/
 evals/
 figures/
+eval_outputs/
 
 # Operator config and cluster checkouts
 orch.local.yaml
