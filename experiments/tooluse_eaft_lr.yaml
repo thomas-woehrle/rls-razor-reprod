@@ -5,7 +5,8 @@
 # 1 with accumulation 32, because EAFT materializes the logits and a per-device
 # batch of 4 is close to 24 GB.
 # eaft_k is the paper's top-20 gate. Liger is off because EAFT reads the
-# logits, which Liger skips during training.
+# logits, which Liger skips during training. loss_type stays nll: with Liger
+# off, TRL would otherwise select chunked_nll.
 # Run locally: orch run experiments/tooluse_eaft_lr.yaml --cluster local
 version: 1
 description: EAFT tool-use learning-rate sweep, 1.5B.
@@ -19,6 +20,7 @@ runs:
           params.per_device_train_batch_size: 1,
           params.gradient_accumulation_steps: 32,
           params.use_liger_kernel: false,
+          params.loss_type: nll,
         },
       tags: ["method:eaft"],
     }
@@ -31,6 +33,7 @@ runs:
           params.per_device_train_batch_size: 1,
           params.gradient_accumulation_steps: 32,
           params.use_liger_kernel: false,
+          params.loss_type: nll,
         },
       tags: ["method:eaft"],
     }
@@ -43,6 +46,7 @@ runs:
           params.per_device_train_batch_size: 1,
           params.gradient_accumulation_steps: 32,
           params.use_liger_kernel: false,
+          params.loss_type: nll,
         },
       tags: ["method:eaft"],
     }
@@ -55,6 +59,7 @@ runs:
           params.per_device_train_batch_size: 1,
           params.gradient_accumulation_steps: 32,
           params.use_liger_kernel: false,
+          params.loss_type: nll,
         },
       tags: ["method:eaft"],
     }
@@ -67,6 +72,7 @@ runs:
           params.per_device_train_batch_size: 1,
           params.gradient_accumulation_steps: 32,
           params.use_liger_kernel: false,
+          params.loss_type: nll,
         },
       tags: ["method:eaft"],
     }
