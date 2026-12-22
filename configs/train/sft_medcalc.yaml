@@ -1,0 +1,13 @@
+# SFT on MedCalc-Bench v1.0, Figure 1 configuration (Lin et al., arXiv:2509.20758).
+kind: train
+entry: train
+description: SFT on MedCalc-Bench v1.0.
+params: hparams/sft_medcalc.yaml
+resources: { gpus: 1, time: "24:00:00", mem: 32G }
+evals:
+  - configs/eval/medcalc.yaml
+  - configs/eval/prior_tasks_medcalc.yaml
+name_keys:
+  model: params.model_name
+  lr: params.learning_rate
+  ep: params.num_train_epochs

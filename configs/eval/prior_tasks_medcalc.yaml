@@ -1,0 +1,11 @@
+# General-capability suite matching Figure 1 of Lin et al. (arXiv:2509.20758):
+# IFEval (0-shot), GSM8K (5-shot), HumanEval (0-shot).
+kind: eval
+entry: lm_eval
+description: General capability benchmarks for MedCalc Figure 1 (IFEval, GSM8K, HumanEval).
+runtime_keys: [batch_size]
+params:
+  tasks: ifeval,gsm8k,humaneval
+  batch_size: auto
+  apply_chat_template: false
+resources: { gpus: 1, time: "04:00:00", mem: 24G }

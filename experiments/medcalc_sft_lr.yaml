@@ -1,0 +1,35 @@
+# MedCalc-Bench v1.0 SFT sweep reproducing Figure 1 (<7B models) of
+# Lin et al. (arXiv:2509.20758):
+#   models: Qwen2.5-3B-Instruct, Qwen3-4B, Gemma3-4B-it, Gemma3-1B-it
+#   learning rates: {1e-6, 5e-6}
+#   epochs: {5, 20}
+# Dry-run plan: orch plan experiments/medcalc_sft_lr.yaml --cluster local
+# Run:          orch run  experiments/medcalc_sft_lr.yaml --cluster local
+version: 1
+description: MedCalc-Bench v1.0 SFT sweep (<7B models, lr 1e-6 & 5e-6, epochs 5 & 20).
+runs:
+  # Qwen2.5-3B-Instruct (Figure 1f)
+  - { config: configs/train/sft_medcalc.yaml, set: { params.model_name: Qwen/Qwen2.5-3B-Instruct, params.learning_rate: 1.0e-6, params.num_train_epochs: 5 }, tags: ["method:sft", "model:qwen2.5-3b", "epochs:5"] }
+  - { config: configs/train/sft_medcalc.yaml, set: { params.model_name: Qwen/Qwen2.5-3B-Instruct, params.learning_rate: 1.0e-6, params.num_train_epochs: 20 }, tags: ["method:sft", "model:qwen2.5-3b", "epochs:20"] }
+  - { config: configs/train/sft_medcalc.yaml, set: { params.model_name: Qwen/Qwen2.5-3B-Instruct, params.learning_rate: 5.0e-6, params.num_train_epochs: 5 }, tags: ["method:sft", "model:qwen2.5-3b", "epochs:5"] }
+  - { config: configs/train/sft_medcalc.yaml, set: { params.model_name: Qwen/Qwen2.5-3B-Instruct, params.learning_rate: 5.0e-6, params.num_train_epochs: 20 }, tags: ["method:sft", "model:qwen2.5-3b", "epochs:20"] }
+
+  # Qwen3-4B (Figure 1e)
+  - { config: configs/train/sft_medcalc.yaml, set: { params.model_name: Qwen/Qwen3-4B, params.learning_rate: 1.0e-6, params.num_train_epochs: 5 }, tags: ["method:sft", "model:qwen3-4b", "epochs:5"] }
+  - { config: configs/train/sft_medcalc.yaml, set: { params.model_name: Qwen/Qwen3-4B, params.learning_rate: 1.0e-6, params.num_train_epochs: 20 }, tags: ["method:sft", "model:qwen3-4b", "epochs:20"] }
+  - { config: configs/train/sft_medcalc.yaml, set: { params.model_name: Qwen/Qwen3-4B, params.learning_rate: 5.0e-6, params.num_train_epochs: 5 }, tags: ["method:sft", "model:qwen3-4b", "epochs:5"] }
+  - { config: configs/train/sft_medcalc.yaml, set: { params.model_name: Qwen/Qwen3-4B, params.learning_rate: 5.0e-6, params.num_train_epochs: 20 }, tags: ["method:sft", "model:qwen3-4b", "epochs:20"] }
+
+  # Gemma3-4B-it (Figure 1g)
+  - { config: configs/train/sft_medcalc.yaml, set: { params.model_name: google/gemma-3-4b-it, params.learning_rate: 1.0e-6, params.num_train_epochs: 5 }, tags: ["method:sft", "model:gemma3-4b", "epochs:5"] }
+  - { config: configs/train/sft_medcalc.yaml, set: { params.model_name: google/gemma-3-4b-it, params.learning_rate: 1.0e-6, params.num_train_epochs: 20 }, tags: ["method:sft", "model:gemma3-4b", "epochs:20"] }
+  - { config: configs/train/sft_medcalc.yaml, set: { params.model_name: google/gemma-3-4b-it, params.learning_rate: 5.0e-6, params.num_train_epochs: 5 }, tags: ["method:sft", "model:gemma3-4b", "epochs:5"] }
+  - { config: configs/train/sft_medcalc.yaml, set: { params.model_name: google/gemma-3-4b-it, params.learning_rate: 5.0e-6, params.num_train_epochs: 20 }, tags: ["method:sft", "model:gemma3-4b", "epochs:20"] }
+
+  # Gemma3-1B-it (Figure 1h)
+  - { config: configs/train/sft_medcalc.yaml, set: { params.model_name: google/gemma-3-1b-it, params.learning_rate: 1.0e-6, params.num_train_epochs: 5 }, tags: ["method:sft", "model:gemma3-1b", "epochs:5"] }
+  - { config: configs/train/sft_medcalc.yaml, set: { params.model_name: google/gemma-3-1b-it, params.learning_rate: 1.0e-6, params.num_train_epochs: 20 }, tags: ["method:sft", "model:gemma3-1b", "epochs:20"] }
+  - { config: configs/train/sft_medcalc.yaml, set: { params.model_name: google/gemma-3-1b-it, params.learning_rate: 5.0e-6, params.num_train_epochs: 5 }, tags: ["method:sft", "model:gemma3-1b", "epochs:5"] }
+  - { config: configs/train/sft_medcalc.yaml, set: { params.model_name: google/gemma-3-1b-it, params.learning_rate: 5.0e-6, params.num_train_epochs: 20 }, tags: ["method:sft", "model:gemma3-1b", "epochs:20"] }
+
+tags: ["exp:medcalc-sft-lr"]

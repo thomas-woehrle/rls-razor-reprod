@@ -1,0 +1,84 @@
+{
+  "builder_name": "csv",
+  "citation": "",
+  "config_name": "default",
+  "dataset_name": "csv",
+  "dataset_size": 41747851,
+  "description": "",
+  "download_size": 40886121,
+  "features": {
+    "Row Number": {
+      "dtype": "int64",
+      "_type": "Value"
+    },
+    "Calculator ID": {
+      "dtype": "int64",
+      "_type": "Value"
+    },
+    "Calculator Name": {
+      "dtype": "large_string",
+      "_type": "Value"
+    },
+    "Category": {
+      "dtype": "large_string",
+      "_type": "Value"
+    },
+    "Output Type": {
+      "dtype": "large_string",
+      "_type": "Value"
+    },
+    "Note ID": {
+      "dtype": "large_string",
+      "_type": "Value"
+    },
+    "Note Type": {
+      "dtype": "large_string",
+      "_type": "Value"
+    },
+    "Patient Note": {
+      "dtype": "large_string",
+      "_type": "Value"
+    },
+    "Question": {
+      "dtype": "large_string",
+      "_type": "Value"
+    },
+    "Relevant Entities": {
+      "dtype": "large_string",
+      "_type": "Value"
+    },
+    "Ground Truth Answer": {
+      "dtype": "large_string",
+      "_type": "Value"
+    },
+    "Lower Limit": {
+      "dtype": "large_string",
+      "_type": "Value"
+    },
+    "Upper Limit": {
+      "dtype": "large_string",
+      "_type": "Value"
+    },
+    "Ground Truth Explanation": {
+      "dtype": "large_string",
+      "_type": "Value"
+    }
+  },
+  "homepage": "",
+  "license": "",
+  "size_in_bytes": 82633972,
+  "splits": {
+    "train": {
+      "name": "train",
+      "num_bytes": 41747851,
+      "num_examples": 10053,
+      "dataset_name": "csv"
+    }
+  },
+  "version": {
+    "version_str": "0.0.0",
+    "major": 0,
+    "minor": 0,
+    "patch": 0
+  }
+}

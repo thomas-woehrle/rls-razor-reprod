@@ -1,0 +1,12 @@
+# MedCalc-Bench v1.0 test set (1,047 examples).
+kind: eval
+entry: medcalc_eval
+description: MedCalc-Bench v1.0 test set accuracy.
+runtime_keys: [gpu_memory_utilization]
+params:
+  data_dir: data/medcalc_v1_0/eval_data
+  max_new_tokens: 2048
+  max_model_len: 6144
+  temperature: 0.0
+  gpu_memory_utilization: 0.85
+resources: { gpus: 1, time: "01:00:00", mem: 24G }

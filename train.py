@@ -18,7 +18,7 @@ from datasets import Dataset, load_from_disk
 from transformers import AutoTokenizer
 
 from orch.yamlio import load_path
-from rls_razor import science, tooluse
+from rls_razor import medcalc, science, tooluse
 
 POPPED = ("method", "task", "model_name", "dtype", "train_data")
 
@@ -32,6 +32,11 @@ _TASKS = {
         science.format_for_grpo,
         science.format_for_sft,
         science.science_reward,
+    ),
+    "medcalc": (
+        None,
+        medcalc.format_for_sft_trl,
+        None,
     ),
 }
 
@@ -150,6 +155,8 @@ def main() -> None:
         raise SystemExit(f"{train_data} is not a datasets.Dataset")
     format_grpo, format_sft, reward_fn = _TASKS[task]
     format_row = format_grpo if method == "grpo" else format_sft
+    if format_row is None:
+        raise SystemExit(f"task {task!r} does not support method {method!r}")
     train_dataset = raw_dataset.map(format_row, remove_columns=raw_dataset.column_names)
     tokenizer = AutoTokenizer.from_pretrained(model_name, padding_side="left")
 

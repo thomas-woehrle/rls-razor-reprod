@@ -69,11 +69,12 @@ import torch.nn.functional as F
 from datasets import Dataset, load_from_disk
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from rls_razor import science, tooluse
+from rls_razor import medcalc, science, tooluse
 
 _TASKS = {
-    "tooluse": tooluse.format_for_sft,
+    "medcalc": medcalc.format_for_sft,
     "science": science.format_for_sft,
+    "tooluse": tooluse.format_for_sft,
 }
 
 _DTYPES = {
@@ -96,18 +97,41 @@ def _tokenize_examples(
     """
     items: list[tuple[int, list[int], list[int]]] = []
     mismatches = 0
+    eos_suffix: str | None = None
     for idx, row in enumerate(raw_dataset):
         formatted = format_fn(row)
-        prompt_ids = tokenizer.apply_chat_template(
-            formatted["prompt"],
-            tokenize=True,
-            add_generation_prompt=True,
-        )["input_ids"]
-        full_ids = tokenizer.apply_chat_template(
-            formatted["prompt"] + formatted["completion"],
-            tokenize=True,
-            add_generation_prompt=False,
-        )["input_ids"]
+        assistant_prefix = formatted.get("assistant_prefix")
+        if assistant_prefix:
+            if eos_suffix is None:
+                marker = "__EOS_PROBE__"
+                probe = tokenizer.apply_chat_template(
+                    formatted["prompt"] + [{"role": "assistant", "content": marker}],
+                    tokenize=False,
+                    add_generation_prompt=False,
+                )
+                eos_suffix = probe.split(marker)[-1]
+            prompt_base = tokenizer.apply_chat_template(
+                formatted["prompt"],
+                tokenize=False,
+                add_generation_prompt=True,
+            )
+            prompt_text = prompt_base + assistant_prefix
+            full_text = (
+                prompt_text + formatted["completion"][0]["content"] + eos_suffix
+            )
+            prompt_ids = tokenizer(prompt_text, add_special_tokens=False)["input_ids"]
+            full_ids = tokenizer(full_text, add_special_tokens=False)["input_ids"]
+        else:
+            prompt_ids = tokenizer.apply_chat_template(
+                formatted["prompt"],
+                tokenize=True,
+                add_generation_prompt=True,
+            )["input_ids"]
+            full_ids = tokenizer.apply_chat_template(
+                formatted["prompt"] + formatted["completion"],
+                tokenize=True,
+                add_generation_prompt=False,
+            )["input_ids"]
 
         if full_ids[: len(prompt_ids)] != prompt_ids:
             mismatches += 1
@@ -266,6 +290,14 @@ def main() -> None:
     total_batches = (len(items) + args.batch_size - 1) // args.batch_size
     total_tokens = 0
 
+    backbone = getattr(model, "model", None)
+    lm_head = model.get_output_embeddings()
+    use_backbone_slice = (
+        backbone is not None
+        and lm_head is not None
+        and not getattr(model.config, "final_logit_softcapping", None)
+    )
+
     with torch.inference_mode():
         for batch_i in range(total_batches):
             batch = items[batch_i * args.batch_size : (batch_i + 1) * args.batch_size]
@@ -273,16 +305,13 @@ def main() -> None:
                 batch, pad_token_id=pad_token_id, device=device
             )
 
-            outputs = model(
-                input_ids=input_ids,
-                attention_mask=attention_mask,
-                use_cache=False,
-            )
-            shift_logits = outputs.logits[:, :-1, :]
             shift_labels = labels[:, 1:]
             valid = shift_labels.ne(-100)
+            token_labels = shift_labels[valid]
+            if token_labels.numel() == 0:
+                continue
 
-            # Build per-token (example_idx, comp_pos) aligned with shift_logits[valid].
+            # Build per-token (example_idx, comp_pos) aligned with shift_labels[valid].
             valid_cpu = valid.cpu()
             ex_arr: list[int] = []
             pos_arr: list[int] = []
@@ -292,26 +321,60 @@ def main() -> None:
                     ex_arr.extend([ex_idx] * n_valid)
                     pos_arr.extend(range(n_valid))
 
-            token_logits = shift_logits[valid].float()
-            token_labels = shift_labels[valid]
-            if token_labels.numel() == 0:
-                continue
+            if use_backbone_slice:
+                hidden = backbone(
+                    input_ids=input_ids,
+                    attention_mask=attention_mask,
+                    use_cache=False,
+                ).last_hidden_state[:, :-1, :]
+                valid_hidden = hidden[valid]
+                del hidden
+            else:
+                outputs = model(
+                    input_ids=input_ids,
+                    attention_mask=attention_mask,
+                    use_cache=False,
+                )
+                valid_logits_all = outputs.logits[:, :-1, :][valid]
+                del outputs
 
-            log_probs = F.log_softmax(token_logits, dim=-1)
-            target_log_prob = log_probs.gather(
-                -1, token_labels.unsqueeze(-1)
-            ).squeeze(-1)
-            target_prob = target_log_prob.exp()
-            full_entropy = -(log_probs.exp() * log_probs).sum(dim=-1)
-            topk = log_probs.topk(args.top_k, dim=-1, sorted=True)
+            # Compute fp32 log_softmax in chunks to bound peak VRAM on large vocabs.
+            n_tok = int(token_labels.numel())
+            chunk_size = 1024
+            tp_parts: list[np.ndarray] = []
+            ent_parts: list[np.ndarray] = []
+            tk_lp_parts: list[np.ndarray] = []
+            tk_id_parts: list[np.ndarray] = []
+            for start in range(0, n_tok, chunk_size):
+                end = min(start + chunk_size, n_tok)
+                if use_backbone_slice:
+                    chunk_logits = lm_head(valid_hidden[start:end]).float()
+                else:
+                    chunk_logits = valid_logits_all[start:end].float()
+                chunk_labels = token_labels[start:end]
+                log_probs = F.log_softmax(chunk_logits, dim=-1)
+                target_log_prob = log_probs.gather(
+                    -1, chunk_labels.unsqueeze(-1)
+                ).squeeze(-1)
+                tp_parts.append(target_log_prob.exp().cpu().numpy().astype(np.float32))
+                ent_parts.append(
+                    (-(log_probs.exp() * log_probs).sum(dim=-1))
+                    .cpu()
+                    .numpy()
+                    .astype(np.float32)
+                )
+                topk = log_probs.topk(args.top_k, dim=-1, sorted=True)
+                tk_lp_parts.append(topk.values.cpu().numpy().astype(np.float16))
+                tk_id_parts.append(topk.indices.cpu().numpy().astype(np.int32))
+                del chunk_logits, log_probs, topk
 
             example_idx_chunks.append(np.asarray(ex_arr, dtype=np.int32))
             comp_pos_chunks.append(np.asarray(pos_arr, dtype=np.int16))
             target_id_chunks.append(token_labels.cpu().numpy().astype(np.int32))
-            target_prob_chunks.append(target_prob.cpu().numpy().astype(np.float32))
-            full_entropy_chunks.append(full_entropy.cpu().numpy().astype(np.float32))
-            topk_log_probs_chunks.append(topk.values.cpu().numpy().astype(np.float16))
-            topk_ids_chunks.append(topk.indices.cpu().numpy().astype(np.int32))
+            target_prob_chunks.append(np.concatenate(tp_parts))
+            full_entropy_chunks.append(np.concatenate(ent_parts))
+            topk_log_probs_chunks.append(np.concatenate(tk_lp_parts, axis=0))
+            topk_ids_chunks.append(np.concatenate(tk_id_parts, axis=0))
 
             total_tokens += int(token_labels.numel())
             if (batch_i + 1) % 100 == 0 or batch_i + 1 == total_batches:
