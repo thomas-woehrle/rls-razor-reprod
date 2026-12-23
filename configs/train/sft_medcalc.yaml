@@ -3,7 +3,7 @@ kind: train
 entry: train
 description: SFT on MedCalc-Bench v1.0.
 params: hparams/sft_medcalc.yaml
-resources: { gpus: 1, time: "24:00:00", mem: 32G }
+resources: { gpus: 1, time: "48:00:00", mem: 32G }
 evals:
   - configs/eval/medcalc.yaml
   - configs/eval/prior_tasks_medcalc.yaml
