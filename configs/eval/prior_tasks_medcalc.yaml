@@ -8,4 +8,4 @@ params:
   tasks: ifeval,gsm8k,humaneval
   batch_size: auto
   apply_chat_template: false
-resources: { gpus: 1, time: "04:00:00", mem: 24G }
+resources: { gpus: 1, time: "8:00:00", mem: 24G }
