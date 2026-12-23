@@ -1,0 +1,13 @@
+# Standard SFT LR sweep on BIRD (Qwen/Qwen3-4B-Thinking-2507), 2 epochs,
+# cosine with 5% warmup, effective batch size 32.
+# Dry-run: orch run --dry-run experiments/bird_sft_lr.yaml --cluster dmog
+# Run:     orch run  experiments/bird_sft_lr.yaml --cluster dmog
+version: 1
+description: SFT BIRD text-to-SQL LR sweep, Qwen3-4B-Thinking-2507.
+runs:
+  - { config: configs/train/sft_bird.yaml, set: { params.learning_rate: 1.0e-6 }, tags: ["method:sft"] }
+  - { config: configs/train/sft_bird.yaml, set: { params.learning_rate: 5.0e-6 }, tags: ["method:sft"] }
+  - { config: configs/train/sft_bird.yaml, set: { params.learning_rate: 1.0e-5 }, tags: ["method:sft"] }
+  - { config: configs/train/sft_bird.yaml, set: { params.learning_rate: 5.0e-5 }, tags: ["method:sft"] }
+  - { config: configs/train/sft_bird.yaml, set: { params.learning_rate: 1.0e-4 }, tags: ["method:sft"] }
+tags: ["exp:bird-sft-lr"]

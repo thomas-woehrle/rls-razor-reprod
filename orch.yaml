@@ -19,6 +19,11 @@ entries:
     cmd: "python eval_medcalc.py --model_path {model_path} --output_dir {output_dir} {flags}"
     parser: "orch_adapters:parse_eval_results"
     env: {VLLM_USE_FLASHINFER_SAMPLER: "0"}
+  bird_eval:
+    kind: eval
+    cmd: "python eval_bird.py --model_path {model_path} --output_dir {output_dir} {flags}"
+    parser: "orch_adapters:parse_bird_results"
+    env: {VLLM_USE_FLASHINFER_SAMPLER: "0"}
   lm_eval:
     kind: eval
     cmd: "lm_eval --model hf --model_args pretrained={model_path} --device cuda:0 --output_path {output_dir} --confirm_run_unsafe_code {flags}"

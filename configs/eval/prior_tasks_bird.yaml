@@ -1,0 +1,11 @@
+# Prior-task forgetting check for BIRD runs (IFEval, GSM8K, HumanEval).
+# Raw completion mode (apply_chat_template: false) matches prior_tasks_medcalc.yaml.
+kind: eval
+entry: lm_eval
+description: Prior-task retention check for BIRD runs (IFEval, GSM8K, HumanEval).
+runtime_keys: [batch_size]
+params:
+  tasks: ifeval,gsm8k,humaneval
+  batch_size: auto
+  apply_chat_template: false
+resources: { gpus: 1, time: "24:00:00", mem: 32G }

@@ -18,7 +18,7 @@ from datasets import Dataset, load_from_disk
 from transformers import AutoProcessor, AutoTokenizer, ProcessorMixin
 
 from orch.yamlio import load_path
-from rls_razor import medcalc, science, tooluse
+from rls_razor import bird, medcalc, science, tooluse
 
 POPPED = ("method", "task", "model_name", "dtype", "train_data")
 
@@ -38,7 +38,14 @@ _TASKS = {
         medcalc.format_for_sft_trl,
         None,
     ),
+    "bird": (
+        None,
+        bird.format_for_sft,
+        None,
+    ),
 }
+
+_TOKENIZER_FORMAT_TASKS = {"bird"}
 
 
 def _port_is_free(port: int) -> bool:
@@ -107,6 +114,13 @@ def build_config(params: dict, run_dir: str):
     eaft_k = cfg.pop("eaft_k", None)
     if eaft_k is not None and (isinstance(eaft_k, bool) or not isinstance(eaft_k, int) or eaft_k < 2):
         raise SystemExit(f"eaft_k must be an integer >= 2 or null, got {eaft_k!r}")
+    eaft_power = cfg.pop("eaft_power", None)
+    if eaft_power is not None:
+        if isinstance(eaft_power, bool) or not isinstance(eaft_power, (int, float)) or eaft_power <= 0:
+            raise SystemExit(f"eaft_power must be a positive number or null, got {eaft_power!r}")
+        if eaft_k is None:
+            raise SystemExit("eaft_power requires eaft_k to be set")
+        eaft_power = float(eaft_power)
     if eaft_k is not None and method != "sft":
         raise SystemExit("eaft_k is only valid when method is sft")
     if eaft_k is not None and cfg.get("use_liger_kernel"):
@@ -130,11 +144,12 @@ def build_config(params: dict, run_dir: str):
         training_args = SFTConfig(**cfg, **common)
     else:
         raise SystemExit(f"unknown method {method!r}")
-    return method, task, model_name, train_data, training_args, logprob_chunk, eaft_k
+    return method, task, model_name, train_data, training_args, logprob_chunk, eaft_k, eaft_power
 
 
 def main() -> None:
     import argparse
+    from functools import partial
 
     parser = argparse.ArgumentParser(description="Train GRPO or SFT from a params file")
     parser.add_argument("--config", type=Path, required=True, help="Resolved params.yaml")
@@ -147,8 +162,8 @@ def main() -> None:
     if not run_dir or not model_dir:
         raise SystemExit("ORCH_RUN_DIR and ORCH_MODEL_DIR must be set")
 
-    method, task, model_name, train_data, training_args, logprob_chunk, eaft_k = build_config(
-        loaded, run_dir
+    method, task, model_name, train_data, training_args, logprob_chunk, eaft_k, eaft_power = (
+        build_config(loaded, run_dir)
     )
     raw_dataset = load_from_disk(train_data)
     if not isinstance(raw_dataset, Dataset):
@@ -157,8 +172,10 @@ def main() -> None:
     format_row = format_grpo if method == "grpo" else format_sft
     if format_row is None:
         raise SystemExit(f"task {task!r} does not support method {method!r}")
-    train_dataset = raw_dataset.map(format_row, remove_columns=raw_dataset.column_names)
     tokenizer = AutoTokenizer.from_pretrained(model_name, padding_side="left")
+    if task in _TOKENIZER_FORMAT_TASKS:
+        format_row = partial(format_row, tokenizer=tokenizer)
+    train_dataset = raw_dataset.map(format_row, remove_columns=raw_dataset.column_names)
 
     if method == "grpo":
         from trl import GRPOTrainer
@@ -174,18 +191,25 @@ def main() -> None:
         if logprob_chunk is not None:
             _cap_logprob_chunks(trainer, logprob_chunk)
     else:
-        from functools import partial
-
         from trl import SFTTrainer
 
         from rls_razor.eaft_loss import eaft_loss
 
+        loss_fn = (
+            None
+            if eaft_k is None
+            else partial(
+                eaft_loss,
+                k=eaft_k,
+                power=1.0 if eaft_power is None else eaft_power,
+            )
+        )
         trainer = SFTTrainer(
             model=model_name,
             args=training_args,
             train_dataset=train_dataset,
             processing_class=tokenizer,
-            compute_loss_func=None if eaft_k is None else partial(eaft_loss, k=eaft_k),
+            compute_loss_func=loss_fn,
         )
     trainer.train()
     Path(model_dir).mkdir(parents=True, exist_ok=True)

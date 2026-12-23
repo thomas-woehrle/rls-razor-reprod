@@ -20,6 +20,11 @@ evals/
 figures/
 eval_outputs/
 
+# Large raw BIRD SQLite archives/DBs (train_data and eval_data Arrow files stay tracked)
+data/bird/downloads/
+data/bird/train_databases/
+data/bird/dev_databases/
+
 # Operator config and cluster checkouts
 orch.local.yaml
 .worktrees/

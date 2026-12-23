@@ -20,6 +20,29 @@ def parse_eval_results(output_dir: Path) -> dict[str, float]:
     }
 
 
+def parse_bird_results(output_dir: Path) -> dict[str, float]:
+    """Read ``eval_results.json`` written by ``eval_bird.py``."""
+    path = Path(output_dir) / "eval_results.json"
+    payload = json.loads(path.read_text())
+    keys = (
+        "ex_accuracy",
+        "ex_accuracy_std",
+        "pass_at_n",
+        "sql_error_rate",
+        "no_sql_rate",
+        "syntax_error_rate",
+        "no_such_column_rate",
+        "no_such_table_rate",
+        "timeout_rate",
+        "other_error_rate",
+        "valid_think_rate",
+        "mean_think_tokens",
+        "truncation_rate",
+        "num_total",
+    )
+    return {key: float(payload[key]) for key in keys if key in payload}
+
+
 def parse_lmeval(output_dir: Path) -> dict[str, float]:
     """Flatten the newest ``results_*.json`` under ``output_dir``.
 

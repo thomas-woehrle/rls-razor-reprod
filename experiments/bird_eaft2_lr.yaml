@@ -1,0 +1,12 @@
+# EAFT^2 (top-20 entropy gate squared, power=2) LR sweep on BIRD (Qwen/Qwen3-4B-Thinking-2507).
+# Dry-run: orch run --dry-run experiments/bird_eaft2_lr.yaml --cluster dmog
+# Run:     orch run  experiments/bird_eaft2_lr.yaml --cluster dmog
+version: 1
+description: EAFT^2 BIRD text-to-SQL LR sweep, Qwen3-4B-Thinking-2507.
+runs:
+  - { config: configs/train/sft_bird.yaml, set: { params.learning_rate: 1.0e-6, params.eaft_k: 20, params.eaft_power: 2.0 }, tags: ["method:eaft2"] }
+  - { config: configs/train/sft_bird.yaml, set: { params.learning_rate: 5.0e-6, params.eaft_k: 20, params.eaft_power: 2.0 }, tags: ["method:eaft2"] }
+  - { config: configs/train/sft_bird.yaml, set: { params.learning_rate: 1.0e-5, params.eaft_k: 20, params.eaft_power: 2.0 }, tags: ["method:eaft2"] }
+  - { config: configs/train/sft_bird.yaml, set: { params.learning_rate: 5.0e-5, params.eaft_k: 20, params.eaft_power: 2.0 }, tags: ["method:eaft2"] }
+  - { config: configs/train/sft_bird.yaml, set: { params.learning_rate: 1.0e-4, params.eaft_k: 20, params.eaft_power: 2.0 }, tags: ["method:eaft2"] }
+tags: ["exp:bird-eaft2-lr"]

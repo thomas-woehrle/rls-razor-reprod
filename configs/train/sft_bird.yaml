@@ -1,0 +1,10 @@
+# SFT / EAFT / EAFT^2 on BIRD text-to-SQL (Qwen3-4B-Thinking-2507).
+kind: train
+entry: train
+description: BIRD text-to-SQL fine-tuning for Qwen3-4B-Thinking-2507.
+params: hparams/sft_bird.yaml
+resources: { gpus: 1, time: "48:00:00", mem: 48G }
+evals:
+  - configs/eval/bird.yaml
+  - configs/eval/prior_tasks_bird.yaml
+name_keys: { model: params.model_name, lr: params.learning_rate }
