@@ -15,7 +15,7 @@ import socket
 from pathlib import Path
 
 from datasets import Dataset, load_from_disk
-from transformers import AutoTokenizer
+from transformers import AutoProcessor, AutoTokenizer, ProcessorMixin
 
 from orch.yamlio import load_path
 from rls_razor import medcalc, science, tooluse
@@ -190,6 +190,12 @@ def main() -> None:
     trainer.train()
     Path(model_dir).mkdir(parents=True, exist_ok=True)
     trainer.save_model(model_dir)
+    try:
+        processor = AutoProcessor.from_pretrained(model_name)
+    except Exception:
+        processor = None
+    if isinstance(processor, ProcessorMixin):
+        processor.save_pretrained(model_dir)
     tokenizer.save_pretrained(model_dir)
 
 
