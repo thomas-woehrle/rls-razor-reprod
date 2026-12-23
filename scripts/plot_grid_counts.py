@@ -93,6 +93,12 @@ def main() -> None:
         default=None,
         help="Optional custom figure suptitle.",
     )
+    parser.add_argument(
+        "--caption",
+        type=str,
+        default=None,
+        help="Optional caption text displayed below the figure.",
+    )
     parser.add_argument("--dpi", type=int, default=200)
     args = parser.parse_args()
 
@@ -119,7 +125,7 @@ def main() -> None:
 
     fine = args.nx > 6 or args.ny > 8
     panel_w = 8.4 if fine else 6.4
-    fig_h = (7.4 if fine else 5.6) * nrows
+    fig_h = (7.4 if fine else 5.6) * nrows + (0.55 if args.caption else 0.0)
     cell_fs = 6.3 if fine else 8.5
     zero_fs = 6.5 if fine else 8.5
 
@@ -218,6 +224,18 @@ def main() -> None:
         fontsize=13 if nrows > 1 else 12,
         fontweight="bold",
     )
+
+    if args.caption:
+        fig.get_layout_engine().set(rect=(0.0, 0.07, 1.0, 0.93))
+        fig.text(
+            0.5,
+            0.032,
+            args.caption,
+            ha="center",
+            va="center",
+            fontsize=11.5,
+            color="#222222",
+        )
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.output, dpi=args.dpi)
